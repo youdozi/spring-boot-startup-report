@@ -36,8 +36,9 @@ starter, add the appropriate Databind dependency and use the version managed by 
 - Jackson 3 uses `tools.jackson.core:jackson-databind`.
 - Jackson 2 uses `com.fasterxml.jackson.core:jackson-databind`.
 
-The report uses Jackson 3 when both versions are present. Spring Boot 4 applications using
-Jackson 3 can use the endpoint and generate test reports with the default JSON starter.
+The report uses its own Jackson mapper and selects Jackson 3 when both versions are present.
+The HTTP endpoint requires a Spring Boot web application. A non-web `@SpringBootTest`
+can generate an HTML report with `spring-boot-starter-json`.
 
 Build and install this fork's snapshot locally before adding the dependency. Use JDK 8 or later
 for the default build.
