@@ -65,3 +65,27 @@ test("rejects damaged event trees and out-of-range durations", () => {
     assert.throws(() => groupEvents([event(1, "repeat", Number.MAX_SAFE_INTEGER), event(2, "repeat", 1)]),
         /Invalid startup report duration/);
 });
+
+test("rejects duplicate IDs across different branches of the same report", () => {
+    const duplicateIds = [
+        event(0, "left", 10, {children: [event(2, "first", 2)]}),
+        event(1, "right", 10, {children: [event(2, "second", 3)]})
+    ];
+    assert.throws(() => groupEvents(duplicateIds), /duplicate event ID/);
+});
+
+test("validates null root parents and exact child parents, including ID zero", () => {
+    const child = event(2, "child", 2);
+    const root = event(0, "root", 10, {children: [child]});
+    const otherRoot = event(1, "other root", 10);
+    const events = [root, otherRoot];
+    assert.equal(groupEvents(events).size, 3);
+
+    root.parentId = 1;
+    assert.throws(() => groupEvents(events), /parent ID does not match/);
+    root.parentId = null;
+    child.parentId = 1;
+    assert.throws(() => groupEvents(events), /parent ID does not match/);
+    child.parentId = null;
+    assert.throws(() => groupEvents(events), /parent ID does not match/);
+});

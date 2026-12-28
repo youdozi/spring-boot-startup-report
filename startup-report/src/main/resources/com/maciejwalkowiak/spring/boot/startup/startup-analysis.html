@@ -56,6 +56,12 @@
         #report-comparison button { text-decoration: underline; margin-right: 0.75rem; cursor: pointer; }
         #report-comparison button:disabled { opacity: 0.55; cursor: default; }
         #report-comparison p { margin: 0.5rem 0; overflow-wrap: anywhere; }
+        #report-comparison [data-current] {
+            padding: 0.35rem 0.55rem;
+            background: #dbeafe;
+            color: #1e3a8a;
+            font-weight: 600;
+        }
         #report-comparison [data-error] { color: #9b1c1c; }
         #report-comparison .comparison-scroll { overflow-x: auto; }
         #report-comparison table { width: 100%; border-collapse: collapse; }
@@ -65,6 +71,7 @@
         #report-comparison tbody th { text-align: left; font-weight: 500; }
         #report-comparison td { white-space: nowrap; }
         #report-comparison small { display: block; color: #4b5563; overflow-wrap: anywhere; }
+        #comparison-summary small { margin-top: 0.25rem; }
     </style>
 </head>
 <body class="bg-gray-400">
@@ -72,11 +79,11 @@
     <summary>Compare startup reports</summary>
     <div class="report-inputs">
         <div>
+            <p id="baseline-report-status" aria-live="polite"></p>
             <label for="baseline-report">Baseline HTML file</label>
             <input id="baseline-report" type="file" accept=".html,.htm,text/html" aria-describedby="baseline-report-status">
             <button id="use-current-report" type="button">Use this report</button>
             <button id="clear-baseline-report" type="button">Clear baseline</button>
-            <p id="baseline-report-status" aria-live="polite"></p>
         </div>
         <div>
             <label for="comparison-report">Comparison HTML file</label>
@@ -154,19 +161,24 @@
             if (!Array.isArray(events)) throw new Error("Invalid startup report data.");
 
             const groups = new Map();
-            const pending = events.map(event => ({event, parents: []}));
+            const seenIds = new Set();
+            const pending = events.map(event => ({event, parents: [], parentId: null}));
             while (pending.length) {
-                const {event, parents} = pending.pop();
+                const {event, parents, parentId} = pending.pop();
                 if (!event || typeof event.name !== "string" || !event.name ||
                     !Number.isSafeInteger(event.value) || event.value < 0 ||
                     !Number.isSafeInteger(event.actualDuration) ||
                     !Number.isSafeInteger(event.id) ||
-                    !(event.parentId === null || Number.isSafeInteger(event.parentId)) ||
                     !event.tags || typeof event.tags !== "object" || Array.isArray(event.tags) ||
                     Object.values(event.tags).some(value => typeof value !== "string") ||
                     !Array.isArray(event.children)) {
                     throw new Error("Invalid startup report data.");
                 }
+                if (seenIds.has(event.id)) throw new Error("Invalid startup report data: duplicate event ID.");
+                if (event.parentId !== parentId) {
+                    throw new Error("Invalid startup report data: event parent ID does not match its position.");
+                }
+                seenIds.add(event.id);
 
                 const step = [event.name, event.tags.beanName ?? ""];
                 const path = [...parents, step];
@@ -176,7 +188,7 @@
                 if (!Number.isSafeInteger(group.time)) throw new Error("Invalid startup report duration.");
                 group.count++;
                 groups.set(key, group);
-                for (const child of event.children) pending.push({event: child, parents: path});
+                for (const child of event.children) pending.push({event: child, parents: path, parentId: event.id});
             }
             return groups;
         }
@@ -202,6 +214,7 @@
     (() => {
         const {readReport, groupEvents, compareReports, dataSelector} = startupReportComparison;
         const stepLabel = ([name, bean]) => bean ? `${name} (${bean})` : name;
+        const parentPath = parents => parents.map(stepLabel).join(" → ");
         const signed = value => value > 0 ? `+${value}` : String(value);
         const results = document.getElementById("comparison-results");
         const tableBody = results.querySelector("tbody");
@@ -239,7 +252,7 @@
                 }
                 if (slot.version === version) {
                     if (!groups) input.value = "";
-                    updateInput(slot, groups, message, true, !groups);
+                    updateInput(slot, groups, message, true, {error: !groups});
                 }
             });
             return slot;
@@ -250,16 +263,17 @@
             baseline.input.value = "";
             try {
                 const events = JSON.parse(document.querySelector(dataSelector).textContent);
-                updateInput(baseline, groupEvents(events), "Using this report as the baseline.", true);
+                updateInput(baseline, groupEvents(events), "Baseline: This open report", true, {current: true});
             } catch {
-                updateInput(baseline, null, "Could not read this report's startup data.", true, true);
+                updateInput(baseline, null, "Could not read this report's startup data.", true, {error: true});
             }
         }
 
-        function updateInput(slot, groups, message, canClear, error = false) {
+        function updateInput(slot, groups, message, canClear, {error = false, current = false} = {}) {
             slot.groups = groups;
             slot.status.textContent = message;
             slot.status.toggleAttribute("data-error", error);
+            slot.status.toggleAttribute("data-current", current);
             slot.clear.disabled = !canClear;
             renderComparison();
         }
@@ -280,9 +294,15 @@
             }
             const largest = rows.find(row => !row.status && row.change > 0);
             if (largest) {
-                const ties = rows.filter(row => !row.status && row.change === largest.change).length;
-                const label = ties === 1 ? stepLabel(largest.step) : `${ties} steps tied`;
+                const ties = rows.filter(row => !row.status && row.change === largest.change);
+                const label = ties.length === 1 ? stepLabel(largest.step) : `${ties.length} steps tied`;
                 summary.textContent = `Largest matched increase: ${label} (${signed(largest.change)} ms).`;
+                for (const {step, parents} of ties) {
+                    const context = document.createElement("small");
+                    const path = parents.length ? `Parent path: ${parentPath(parents)}` : "Root step";
+                    context.textContent = ties.length === 1 ? path : `${stepLabel(step)} · ${path}`;
+                    summary.append(context);
+                }
             } else {
                 const changed = rows.some(row => row.status || row.change || row.before.count !== row.after.count);
                 summary.textContent = changed ? "No matched steps increased in duration." : "No changes in duration or occurrences.";
@@ -296,7 +316,7 @@
                 heading.textContent = stepLabel(step);
                 if (parents.length) {
                     const context = document.createElement("small");
-                    context.textContent = parents.map(stepLabel).join(" → ");
+                    context.textContent = parentPath(parents);
                     heading.append(context);
                 }
                 row.append(heading);
