@@ -3,6 +3,8 @@
 **Spring Boot Startup Report** library generates an interactive Spring Boot application startup report that lets you understand 
 what contributes to the application startup time and perhaps helps to optimize it.
 
+This fork is based on [Maciej Walkowiak's original project](https://github.com/maciejwalkowiak/spring-boot-startup-report) and retains its MIT license.
+
 [![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://github.com/maciejwalkowiak/spring-boot-startup-report)
 
 
@@ -39,6 +41,8 @@ starter, add the appropriate Databind dependency and use the version managed by 
 The report uses its own Jackson mapper and selects Jackson 3 when both versions are present.
 The HTTP endpoint requires a Spring Boot web application. A non-web `@SpringBootTest`
 can generate an HTML report with `spring-boot-starter-json`.
+
+### Install the v0.2.1 GitHub release
 
 Download these three files from the [v0.2.1 GitHub release](https://github.com/youdozi/spring-boot-startup-report/releases/tag/v0.2.1) into the same directory:
 
@@ -78,6 +82,46 @@ These commands install the release into your local Maven repository.
 > **Note**
 > Add the library to the development or test configuration if the report is only needed there. Maven's `optional` flag keeps downstream projects from inheriting the dependency.
 
+### Install from the fork checkout
+
+From the repository root, install the library and its parent POM into your local Maven repository.
+
+```sh
+./mvnw -pl startup-report -am clean install
+```
+
+Use the checkout coordinates in your application. Apply the same coordinates with
+`<scope>test</scope>` if you only need the library for integration tests.
+
+```xml
+<dependency>
+    <groupId>io.github.youdozi</groupId>
+    <artifactId>spring-boot-startup-report</artifactId>
+    <version>0.2.2-SNAPSHOT</version>
+</dependency>
+```
+
+### Prepare a Maven Central release bundle
+
+Keep `0.2.2-SNAPSHOT` for development. To prepare `0.2.2` in a clean release checkout,
+set the reactor version and build with JDK 17 and a GPG signing key available to `gpg`.
+
+```sh
+./mvnw org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion=0.2.2 -DgenerateBackupPoms=false
+./mvnw -Pcentral-bundle clean deploy
+```
+
+The profile rejects snapshot versions and writes `target/central-publishing/central-bundle.zip`
+locally. The ZIP contains the signed parent POM, library POM, binary, sources and Javadoc,
+with checksums. The example application stays outside the bundle.
+
+For a future manual submission, confirm publishing access to `io.github.youdozi` in the
+[Central Portal](https://central.sonatype.org/register/namespace/), make the signing public key
+[available to Central](https://central.sonatype.org/publish/requirements/gpg/#distributing-your-public-key),
+and [upload the bundle for validation](https://central.sonatype.org/publish/publish-portal-upload/).
+Once Central publishes the release, depend on `io.github.youdozi:spring-boot-startup-report:0.2.2`
+through your normal Maven repository configuration.
+
 ## Using with integration tests
 
 When library is on the classpath, it also automatically generates startup reports for each application context started during running integration tests (tests annotated with `@SpringBootTest`). 
@@ -103,7 +147,7 @@ public class OwnerControllerTests {
 }
 ```
 
-If you need only to generate reports for tests, but do not need to have the report available in runtime under an endpoint, you can declare the dependency with a `test` scope:
+If you need only to generate reports for tests, but do not need to have the report available in runtime under an endpoint, you can declare the dependency with a `test` scope. For the v0.2.1 GitHub release:
 
 ```xml
 <dependency>

@@ -18,7 +18,7 @@
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.maciejwalkowiak.spring</groupId>
+            <groupId>${startup-report.groupId}</groupId>
             <artifactId>spring-boot-startup-report</artifactId>
             <version>${startup-report.version}</version>
         </dependency>

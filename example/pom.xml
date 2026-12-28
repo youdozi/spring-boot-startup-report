@@ -5,14 +5,17 @@
 	<modelVersion>4.0.0</modelVersion>
 
 	<parent>
-		<groupId>com.maciejwalkowiak.spring</groupId>
+		<groupId>io.github.youdozi</groupId>
 		<artifactId>spring-boot-startup-report-parent</artifactId>
-		<version>0.2.1</version>
+		<version>0.2.2-SNAPSHOT</version>
 		<relativePath>../pom.xml</relativePath>
 	</parent>
 
 	<artifactId>spring-boot-startup-report-example</artifactId>
-	<version>${project.parent.version}</version>
+
+	<properties>
+		<gpg.skip>true</gpg.skip>
+	</properties>
 
 	<dependencies>
 		<dependency>
@@ -20,7 +23,7 @@
 			<artifactId>spring-boot-starter-web</artifactId>
 		</dependency>
 		<dependency>
-			<groupId>com.maciejwalkowiak.spring</groupId>
+			<groupId>io.github.youdozi</groupId>
 			<artifactId>spring-boot-startup-report</artifactId>
 			<version>${project.version}</version>
 		</dependency>
