@@ -12,7 +12,8 @@ from xml.etree import ElementTree
 
 FIXTURES = Path(__file__).resolve().parent
 ROOT = FIXTURES.parent.parent
-GROUP_PATH = Path("com/maciejwalkowiak/spring")
+CHECKOUT_GROUP_ID = "io.github.youdozi"
+RELEASE_GROUP_ID = "com.maciejwalkowiak.spring"
 ARTIFACT = "spring-boot-startup-report"
 RELEASE = "0.2.1"
 RELEASE_URL = "https://github.com/youdozi/spring-boot-startup-report/releases/download"
@@ -138,17 +139,20 @@ def main():
 
         if args.source == "checkout":
             maven("-pl", "startup-report", "-am", "clean", "install", cwd=ROOT)
-            version = ElementTree.parse(ROOT / "startup-report/pom.xml").findtext(
+            group_id = CHECKOUT_GROUP_ID
+            version = ElementTree.parse(ROOT / "pom.xml").findtext(
                 "{http://maven.apache.org/POM/4.0.0}version")
             expected_jar = ROOT / "startup-report/target" / f"{ARTIFACT}-{version}.jar"
         else:
+            group_id = RELEASE_GROUP_ID
             version, expected_jar = install_release(maven, work)
 
         maven("clean", "test", "dependency:build-classpath", "-DincludeScope=runtime",
-              "-Dmdep.outputFile=target/runtime-classpath", f"-Dstartup-report.version={version}", cwd=app)
+              "-Dmdep.outputFile=target/runtime-classpath", f"-Dstartup-report.version={version}",
+              f"-Dstartup-report.groupId={group_id}", cwd=app)
         target = app / "target"
         runtime = [Path(entry) for entry in (target / "runtime-classpath").read_text().strip().split(os.pathsep)]
-        expected_path = repository / GROUP_PATH / ARTIFACT / version / f"{ARTIFACT}-{version}.jar"
+        expected_path = repository / group_id.replace(".", "/") / ARTIFACT / version / f"{ARTIFACT}-{version}.jar"
         installed = [path for path in runtime if path.parent.parent.name == ARTIFACT]
         assert installed == [expected_path], installed
         assert installed[0].read_bytes() == expected_jar.read_bytes(), installed
