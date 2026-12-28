@@ -5,6 +5,7 @@ on:
       - v*
 jobs:
   publish:
+    if: github.repository == 'maciejwalkowiak/spring-boot-startup-report'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
