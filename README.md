@@ -23,21 +23,30 @@ Flame graphs is a more visual representation of the data from the table:
 
 ## ⚠️ Minimum Requirements
 
-To use the library your project must use following versions
-
-- Java 8
-- Spring Boot 2.7+, 3.0+
+- Spring Boot 2.7, 3.x or 4.x
+- A Java version supported by your Spring Boot release. The library targets Java 8.
+- Jackson Databind on the application's classpath
 
 ## ✨ How to use
 
-> **Note** 
-> The report generation depends on Jackson present on the classpath. If you already have `spring-boot-starter-web` or `spring-boot-starter-json` or any other dependency that brings Jackson - there is nothing to worry about, otherwise make sure to add this to your dependency list:
-> ```
-> <dependency>
->    <groupId>com.fasterxml.jackson.core</groupId>
->    <artifactId>jackson-databind</artifactId>
->  </dependency>
-> ```
+Spring Boot 4's `spring-boot-starter-webmvc` and `spring-boot-starter-json` provide Jackson 3.
+Spring Boot 2.7 and 3.x web and JSON starters provide Jackson 2. If your app uses neither
+starter, add the appropriate Databind dependency and use the version managed by Spring Boot.
+
+- Jackson 3 uses `tools.jackson.core:jackson-databind`.
+- Jackson 2 uses `com.fasterxml.jackson.core:jackson-databind`.
+
+The report uses Jackson 3 when both versions are present. Spring Boot 4 applications using
+Jackson 3 can use the endpoint and generate test reports with the default JSON starter.
+
+Build and install this fork's snapshot locally before adding the dependency. Use JDK 8 or later
+for the default build.
+
+```sh
+git clone --branch spring-boot-4-jackson-3 https://github.com/youdozi/spring-boot-startup-report.git
+cd spring-boot-startup-report
+./mvnw install
+```
 
 1. Add the dependency to `spring-boot-startup-report`:
 
@@ -45,22 +54,33 @@ To use the library your project must use following versions
 <dependency>
     <groupId>com.maciejwalkowiak.spring</groupId>
     <artifactId>spring-boot-startup-report</artifactId>
-    <version>0.2.0</version>
+    <version>0.2.1-SNAPSHOT</version>
     <optional>true</optional>
 </dependency>
 ```
 
 2. Run application.
 
-3. Assuming application runs on port `8080`, go to `http://localhost:8080/startup-report`
+3. For a web application running on port `8080`, open `http://localhost:8080/startup-report`.
+   Set `startup-events.path` to change the endpoint path.
 
 > **Note**
-> This library has dependencies to `org.springframework:spring-test` and `org.springframework.boot:spring-boot-test` so most likely you don't want to include it to your production build and therefore we use it as an optional dependency.
+> Add the library to the development or test configuration if the report is only needed there. Maven's `optional` flag keeps downstream projects from inheriting the dependency.
 
 ## Using with integration tests
 
 When library is on the classpath, it also automatically generates startup reports for each application context started during running integration tests (tests annotated with `@SpringBootTest`). 
-You'll find them in `target/startup-reports` for Maven projects and in `build/startup-reports` for Gradle.
+The report is written when the test application context closes. You'll find it in
+`target/startup-reports` for Maven projects and in `build/startup-reports` for Gradle.
+
+```java
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+class ApplicationStartupTests {
+    @Test
+    void startsApplication() {
+    }
+}
+```
 
 For integration tests that do not use `@SpringBootTest` but `@WebMvcTest`, `@DataJpaTest` or any other test slice, add `@Import(StartupEventsAutoConfiguration.class)` on the top of the test class to enable generating report.
 
@@ -78,9 +98,27 @@ If you need only to generate reports for tests, but do not need to have the repo
 <dependency>
     <groupId>com.maciejwalkowiak.spring</groupId>
     <artifactId>spring-boot-startup-report</artifactId>
-    <version>0.2.0</version>
+    <version>0.2.1-SNAPSHOT</version>
     <scope>test</scope>
 </dependency>
 ```
+
+## Verified versions
+
+The installed snapshot served `text/html` reports over HTTP and produced HTML files for
+`@SpringBootTest` in these Maven Web MVC consumers.
+
+| Spring Boot | JDK | Jackson Databind |
+| --- | --- | --- |
+| 4.0.11 | Azul Zulu 21.0.1 | 3.1.9 |
+| 4.2.1 | Azul Zulu 21.0.1 | 3.1.9 |
+| 3.5.16 | Amazon Corretto 17.0.8.1 | 2.21.4 |
+| 3.0.13 | Amazon Corretto 17.0.8.1 | 2.14.3 |
+| 2.7.18 | Azul Zulu 8u392 | 2.13.5 |
+
+Spring Boot 4.0.11 also produced a report file in a non-web consumer with only the JSON
+starter and selected Jackson 3 with Jackson 2 Databind 2.21.9 also installed.
+Run `./mvnw -Pjackson3 verify` on JDK 17 or later to include the Jackson 3 classpath
+tests. Other Boot patch releases, WebFlux, test slices and Gradle were outside this verification.
 
 Sounds good? Consider [❤️ Sponsoring](https://github.com/sponsors/maciejwalkowiak) the project! Thank you!

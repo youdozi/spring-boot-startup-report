@@ -38,4 +38,25 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <profile>
+            <id>jackson3</id>
+            <dependencies>
+                <dependency>
+                    <groupId>tools.jackson.core</groupId>
+                    <artifactId>jackson-databind</artifactId>
+                    <version>3.1.9</version>
+                    <scope>test</scope>
+                </dependency>
+                <!-- Override the Boot 2.7 BOM for the annotations shared by Jackson 2 and 3. -->
+                <dependency>
+                    <groupId>com.fasterxml.jackson.core</groupId>
+                    <artifactId>jackson-annotations</artifactId>
+                    <version>2.21</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+
 </project>
