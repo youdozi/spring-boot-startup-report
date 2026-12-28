@@ -51,9 +51,15 @@ def install_release(maven, assets):
 
 def verify_html(report, description):
     assert "<html" in report.lower(), description
-    source = report.split("let data = ", 1)[1]
-    events, end = json.JSONDecoder().raw_decode(source)
-    assert source[end] == ";" and isinstance(events, list) and events, description
+    embedded = re.search(r'<script id="startup-report-events" type="application/json">(.*?)</script>',
+                         report, re.DOTALL)
+    if embedded:
+        events = json.loads(embedded[1])
+    else:
+        source = report.split("let data = ", 1)[1]
+        events, end = json.JSONDecoder().raw_decode(source)
+        assert source[end] == ";", description
+    assert isinstance(events, list) and events, description
     keys = {"id", "parentId", "name", "value", "actualDuration", "tags", "children"}
     marker = False
     count = 0
