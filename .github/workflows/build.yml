@@ -30,6 +30,11 @@ jobs:
           distribution: 'adopt'
       - name: Build with Maven
         run: ./mvnw verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test report comparison
+        run: node --test startup-report/src/test/js/report-comparison.test.cjs
 
   consumer:
     name: "Consumer (${{ matrix.source }}, Boot ${{ matrix.boot-version }}, JDK ${{ matrix.java }})"
