@@ -14,17 +14,46 @@ jobs:
     name: "Build"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Cache local Maven repository
-        uses: actions/cache@v2
+        uses: actions/cache@v4
         with:
           path: ~/.m2/repository
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-maven-
       - name: Set up Java
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v4
         with:
           java-version: '8'
           distribution: 'adopt'
       - name: Build with Maven
         run: ./mvnw verify
+
+  consumer:
+    name: "Consumer (${{ matrix.source }}, Boot ${{ matrix.boot-version }}, JDK ${{ matrix.java }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [ checkout, release ]
+        boot: [ 3, 4 ]
+        include:
+          - boot: 3
+            boot-version: '3.5.16'
+            java: '17'
+          - boot: 4
+            boot-version: '4.0.11'
+            java: '21'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
+      - name: Verify Startup Report in a Spring Boot application
+        run: python3 .github/consumer-tests/verify.py ${{ matrix.source }} ${{ matrix.boot }}
