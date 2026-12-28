@@ -40,14 +40,24 @@ The report uses its own Jackson mapper and selects Jackson 3 when both versions 
 The HTTP endpoint requires a Spring Boot web application. A non-web `@SpringBootTest`
 can generate an HTML report with `spring-boot-starter-json`.
 
-Build and install this fork's snapshot locally before adding the dependency. Use JDK 8 or later
-for the default build.
+Download these three files from the [v0.2.1 GitHub release](https://github.com/youdozi/spring-boot-startup-report/releases/tag/v0.2.1) into the same directory:
+
+- `spring-boot-startup-report-parent-0.2.1.pom`
+- `spring-boot-startup-report-0.2.1.pom`
+- `spring-boot-startup-report-0.2.1.jar`
+
+From that directory, install the parent POM first, then install the library JAR with its POM.
 
 ```sh
-git clone --branch spring-boot-4-jackson-3 https://github.com/youdozi/spring-boot-startup-report.git
-cd spring-boot-startup-report
-./mvnw install
+mvn org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file \
+  -Dfile=spring-boot-startup-report-parent-0.2.1.pom \
+  -DpomFile=spring-boot-startup-report-parent-0.2.1.pom
+mvn org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file \
+  -Dfile=spring-boot-startup-report-0.2.1.jar \
+  -DpomFile=spring-boot-startup-report-0.2.1.pom
 ```
+
+These commands install the release into your local Maven repository.
 
 1. Add the dependency to `spring-boot-startup-report`:
 
@@ -55,7 +65,7 @@ cd spring-boot-startup-report
 <dependency>
     <groupId>com.maciejwalkowiak.spring</groupId>
     <artifactId>spring-boot-startup-report</artifactId>
-    <version>0.2.1-SNAPSHOT</version>
+    <version>0.2.1</version>
     <optional>true</optional>
 </dependency>
 ```
@@ -99,14 +109,14 @@ If you need only to generate reports for tests, but do not need to have the repo
 <dependency>
     <groupId>com.maciejwalkowiak.spring</groupId>
     <artifactId>spring-boot-startup-report</artifactId>
-    <version>0.2.1-SNAPSHOT</version>
+    <version>0.2.1</version>
     <scope>test</scope>
 </dependency>
 ```
 
 ## Verified versions
 
-The installed snapshot served `text/html` reports over HTTP and produced HTML files for
+The compatibility tests served `text/html` reports over HTTP and produced HTML files for
 `@SpringBootTest` in these Maven Web MVC consumers.
 
 | Spring Boot | JDK | Jackson Databind |
