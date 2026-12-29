@@ -42,7 +42,28 @@ The report uses its own Jackson mapper and selects Jackson 3 when both versions 
 The HTTP endpoint requires a Spring Boot web application. A non-web `@SpringBootTest`
 can generate an HTML report with `spring-boot-starter-json`.
 
-### Install the v0.2.2 GitHub release
+### Install from Maven Central
+
+Add the dependency from [Maven Central](https://repo.maven.apache.org/maven2/io/github/youdozi/spring-boot-startup-report/0.2.2/). This is the recommended installation method. With Maven Central enabled, you can use the dependency without adding another repository or running `install-file`.
+
+**Maven**
+
+```xml
+<dependency>
+    <groupId>io.github.youdozi</groupId>
+    <artifactId>spring-boot-startup-report</artifactId>
+    <version>0.2.2</version>
+    <optional>true</optional>
+</dependency>
+```
+
+**Gradle (Kotlin DSL)** — add this inside `dependencies { ... }`.
+
+```kotlin
+implementation("io.github.youdozi:spring-boot-startup-report:0.2.2")
+```
+
+### Install manually from GitHub Releases
 
 Download these three files from the [v0.2.2 GitHub release](https://github.com/youdozi/spring-boot-startup-report/releases/tag/v0.2.2) into the same directory:
 
@@ -61,26 +82,7 @@ mvn org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file \
   -DpomFile=spring-boot-startup-report-0.2.2.pom
 ```
 
-These commands install the release into your local Maven repository.
-
-1. Add the dependency to `spring-boot-startup-report`:
-
-```xml
-<dependency>
-    <groupId>io.github.youdozi</groupId>
-    <artifactId>spring-boot-startup-report</artifactId>
-    <version>0.2.2</version>
-    <optional>true</optional>
-</dependency>
-```
-
-2. Run application.
-
-3. For a web application running on port `8080`, open `http://localhost:8080/startup-report`.
-   Set `startup-events.path` to change the endpoint path.
-
-> **Note**
-> Add the library to the development or test configuration if the report is only needed there. Maven's `optional` flag keeps downstream projects from inheriting the dependency.
+Then add the Maven dependency shown above.
 
 ### Install from the fork checkout
 
@@ -90,16 +92,15 @@ From the repository root, install the library and its parent POM into your local
 ./mvnw -pl startup-report -am clean install
 ```
 
-Use the checkout coordinates in your application. Apply the same coordinates with
-`<scope>test</scope>` if you only need the library for integration tests.
+Use the group ID, artifact ID and version from the checkout's POMs in your application.
 
-```xml
-<dependency>
-    <groupId>io.github.youdozi</groupId>
-    <artifactId>spring-boot-startup-report</artifactId>
-    <version>0.2.2</version>
-</dependency>
-```
+### Open the startup report
+
+Run your application. For a web application running on port `8080`, open
+`http://localhost:8080/startup-report`. Set `startup-events.path` to change the endpoint path.
+
+> **Note**
+> Add the library to the development or test configuration if the report is only needed there. Maven's `optional` flag keeps downstream projects from inheriting the dependency.
 
 ### Compare two startup reports
 
@@ -130,8 +131,6 @@ For a future manual submission, confirm publishing access to `io.github.youdozi`
 [Central Portal](https://central.sonatype.org/register/namespace/), make the signing public key
 [available to Central](https://central.sonatype.org/publish/requirements/gpg/#distributing-your-public-key),
 and [upload the bundle for validation](https://central.sonatype.org/publish/publish-portal-upload/).
-Once Central publishes the release, depend on `io.github.youdozi:spring-boot-startup-report:0.2.2`
-through your normal Maven repository configuration.
 
 ## Using with integration tests
 
@@ -158,7 +157,7 @@ public class OwnerControllerTests {
 }
 ```
 
-If you need only to generate reports for tests, but do not need to have the report available in runtime under an endpoint, you can declare the dependency with a `test` scope. For the v0.2.2 GitHub release:
+To generate reports only in Maven tests, declare the dependency with `test` scope.
 
 ```xml
 <dependency>
@@ -181,6 +180,10 @@ The compatibility tests served `text/html` reports over HTTP and produced HTML f
 | 3.5.16 | Amazon Corretto 17.0.8.1 | 2.21.4 |
 | 3.0.13 | Amazon Corretto 17.0.8.1 | 2.14.3 |
 | 2.7.18 | Azul Zulu 8u392 | 2.13.5 |
+
+The Maven Central release of 0.2.2 was also verified in Spring Boot 3.5.16 and 4.0.11
+consumers using separate empty local Maven repositories. Both returned HTTP 200 at
+`/startup-report` and generated an HTML report from `@SpringBootTest`.
 
 Spring Boot 4.0.11 also produced a report file in a non-web consumer with only the JSON
 starter and selected Jackson 3 with Jackson 2 Databind 2.21.9 also installed.
