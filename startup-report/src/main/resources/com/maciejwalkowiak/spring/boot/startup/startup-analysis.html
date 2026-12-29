@@ -131,90 +131,10 @@
 
 <script id="startup-report-events" type="application/json">%events%</script>
 <script id="startup-report-comparison-logic">
-    const startupReportComparison = (() => {
-        const reportTitle = "Spring Boot Startup Analysis Report";
-        const dataSelector = 'script#startup-report-events[type="application/json"]';
-
-        function readReport(html) {
-            if (!html.trim()) throw new Error("The file is empty.");
-
-            // A template keeps the uploaded document inert, including its scripts and resources.
-            const template = document.createElement("template");
-            template.innerHTML = html;
-            const content = template.content;
-            if (content.querySelector("title")?.textContent !== reportTitle) {
-                throw new Error("Choose a Spring Boot Startup Report HTML file.");
-            }
-
-            const data = content.querySelector(dataSelector);
-            if (data) return groupEvents(JSON.parse(data.textContent));
-
-            // v0.2.1 stores the JSON in the startup report's visualization module.
-            for (const script of content.querySelectorAll('script[type="module"]:not([src])')) {
-                const match = script.textContent.match(/^\s*\/\/ used in table\s+let data = ([\s\S]*?);[^\S\r\n]*\r?\n\s*\/\/ flame chart\b/m);
-                if (match) return groupEvents(JSON.parse(match[1]));
-            }
-            throw new Error("The file does not contain startup report data.");
-        }
-
-        function groupEvents(events) {
-            if (!Array.isArray(events)) throw new Error("Invalid startup report data.");
-
-            const groups = new Map();
-            const seenIds = new Set();
-            const pending = events.map(event => ({event, parents: [], parentId: null}));
-            while (pending.length) {
-                const {event, parents, parentId} = pending.pop();
-                if (!event || typeof event.name !== "string" || !event.name ||
-                    !Number.isSafeInteger(event.value) || event.value < 0 ||
-                    !Number.isSafeInteger(event.actualDuration) ||
-                    !Number.isSafeInteger(event.id) ||
-                    !event.tags || typeof event.tags !== "object" || Array.isArray(event.tags) ||
-                    Object.values(event.tags).some(value => typeof value !== "string") ||
-                    !Array.isArray(event.children)) {
-                    throw new Error("Invalid startup report data.");
-                }
-                if (seenIds.has(event.id)) throw new Error("Invalid startup report data: duplicate event ID.");
-                if (event.parentId !== parentId) {
-                    throw new Error("Invalid startup report data: event parent ID does not match its position.");
-                }
-                seenIds.add(event.id);
-
-                const step = [event.name, event.tags.beanName ?? ""];
-                const path = [...parents, step];
-                const key = JSON.stringify(path);
-                const group = groups.get(key) ?? {step, parents, time: 0, count: 0};
-                group.time += event.value;
-                if (!Number.isSafeInteger(group.time)) throw new Error("Invalid startup report duration.");
-                group.count++;
-                groups.set(key, group);
-                for (const child of event.children) pending.push({event: child, parents: path, parentId: event.id});
-            }
-            return groups;
-        }
-
-        function compareReports(baseline, comparison) {
-            const keys = new Set([...baseline.keys(), ...comparison.keys()]);
-            return Array.from(keys, key => {
-                const before = baseline.get(key);
-                const after = comparison.get(key);
-                const {step, parents} = before ?? after;
-                return {
-                    key, step, parents, before, after,
-                    change: (after?.time ?? 0) - (before?.time ?? 0),
-                    status: !before ? "Added" : !after ? "Removed" : ""
-                };
-            }).sort((a, b) => b.change - a.change || a.key.localeCompare(b.key));
-        }
-
-        return {readReport, groupEvents, compareReports, dataSelector};
-    })();
-</script>
+%comparisonScript%</script>
 <script>
     (() => {
-        const {readReport, groupEvents, compareReports, dataSelector} = startupReportComparison;
-        const stepLabel = ([name, bean]) => bean ? `${name} (${bean})` : name;
-        const parentPath = parents => parents.map(stepLabel).join(" → ");
+        const {readReport, parseEvents, compareReports, dataSelector, stepLabel, parentPath} = startupReportComparison;
         const signed = value => value > 0 ? `+${value}` : String(value);
         const results = document.getElementById("comparison-results");
         const tableBody = results.querySelector("tbody");
@@ -244,10 +164,19 @@
                 let groups;
                 let message = "Report loaded.";
                 try {
-                    groups = readReport(await file.text());
+                    const html = await file.text();
+                    if (!html.trim()) throw new Error("The file is empty.");
+
+                    // A template keeps the selected document inert, including its scripts and resources.
+                    const template = document.createElement("template");
+                    template.innerHTML = html;
+                    const content = template.content;
+                    const modules = Array.from(content.querySelectorAll('script[type="module"]:not([src])'),
+                        script => script.textContent);
+                    groups = readReport(content.querySelector("title")?.textContent,
+                        content.querySelector(dataSelector)?.textContent, modules);
                 } catch (error) {
-                    const reason = error instanceof SyntaxError ? "Invalid startup report JSON." :
-                        error instanceof DOMException ? "Could not read the file." : error.message;
+                    const reason = error instanceof DOMException ? "Could not read the file." : error.message;
                     message = `${file.name}: ${reason}`;
                 }
                 if (slot.version === version) {
@@ -262,8 +191,8 @@
             baseline.version++;
             baseline.input.value = "";
             try {
-                const events = JSON.parse(document.querySelector(dataSelector).textContent);
-                updateInput(baseline, groupEvents(events), "Baseline: This open report", true, {current: true});
+                const data = document.querySelector(dataSelector).textContent;
+                updateInput(baseline, parseEvents(data), "Baseline: This open report", true, {current: true});
             } catch {
                 updateInput(baseline, null, "Could not read this report's startup data.", true, {error: true});
             }

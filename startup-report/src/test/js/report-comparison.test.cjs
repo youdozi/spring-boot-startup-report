@@ -4,9 +4,8 @@ const {join} = require("node:path");
 const {test} = require("node:test");
 const {runInNewContext} = require("node:vm");
 
-const html = readFileSync(join(__dirname,
-    "../../main/resources/com/maciejwalkowiak/spring/boot/startup/startup-analysis.html"), "utf8");
-const [, script] = html.match(/<script id="startup-report-comparison-logic">([\s\S]*?)<\/script>/);
+const script = readFileSync(join(__dirname,
+    "../../main/resources/com/maciejwalkowiak/spring/boot/startup/report-comparison.cjs"), "utf8");
 const {groupEvents, compareReports} = runInNewContext(script + "\nstartupReportComparison");
 
 function event(id, name, value, {beanName, children = []} = {}) {
