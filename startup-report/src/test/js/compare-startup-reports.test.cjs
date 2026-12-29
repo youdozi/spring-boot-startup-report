@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
-const {spawnSync} = require("node:child_process");
+const {spawn, spawnSync} = require("node:child_process");
+const {once} = require("node:events");
 const {mkdtempSync, readFileSync, rmSync, writeFileSync} = require("node:fs");
 const {tmpdir} = require("node:os");
 const {join} = require("node:path");
@@ -92,10 +93,10 @@ test("excludes zero baselines and added or removed steps from thresholds", t => 
 });
 
 test("rejects malformed data, missing files, and invalid arguments with exit code 2", t => {
-    const {run, paths} = setup(t, report([]), report([step(1, "one", 1), step(1, "duplicate", 1)]));
+    const {run, paths} = setup(t, report([step(1, "one", 1)]), report([step(1, "one", 1), step(1, "duplicate", 1)]));
     for (const [args, files, error] of [
-        [[], paths, /Candidate: .*duplicate event ID/],
-        [[], [paths[0], paths[1] + ".missing"], /Candidate: Could not read/],
+        [[], paths, /Candidate .*: .*duplicate event ID/],
+        [[], [paths[0], paths[1] + ".missing"], /Candidate .*: Could not read/],
         [[], [paths[0]], /Provide a baseline and a candidate/],
         [["--unknown"], paths, /Unknown option/],
         [["--min-increase-ms=-1"], paths, /non-negative decimal/],
@@ -124,16 +125,73 @@ test("rejects malformed data, missing files, and invalid arguments with exit cod
     }
 });
 
+test("identifies empty baseline, candidate, or both and exits 2", t => {
+    const {run, paths} = setup(t, report([], true), report([step(1, "one", 1)]));
+    const result = run(["--min-increase-ms", "0"]);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /Baseline .*: No startup events found/);
+
+    writeFileSync(paths[0], report([step(1, "one", 1)]));
+    writeFileSync(paths[1], report([]));
+    const candidate = run(["--min-increase-ms", "0"]);
+    assert.equal(candidate.status, 2);
+    assert.equal(candidate.stdout, "");
+    assert.match(candidate.stderr, /Candidate .*: No startup events found/);
+
+    writeFileSync(paths[0], report([]));
+    const both = run();
+    assert.equal(both.status, 2);
+    assert.equal(both.stdout, "");
+    assert.match(both.stderr, /Baseline .* and Candidate .*: No startup events found/);
+});
+
+test("shows unreadable paths without issuing workflow commands or control sequences", t => {
+    const valid = report([step(1, "one", 1)]);
+    const {run, paths} = setup(t, valid, valid);
+    const missing = paths[0] + " missing\r\n::notice::test ##[warning]test\u001b[31m\u2028x\u202ey";
+    for (const [files, role] of [
+        [[missing, paths[1]], "Baseline"],
+        [[paths[0], missing], "Candidate"]
+    ]) {
+        const result = run([], {files});
+        assert.equal(result.status, 2);
+        assert.equal(result.stdout, "");
+        assert.ok(result.stderr.startsWith(role + " (" + JSON.stringify(paths[0]).slice(0, -1)));
+        assert.match(result.stderr, / missing\\r\\n\\u\{3a\}:notice\\u\{3a\}:test \\u\{23\}#\[warning\]test/);
+        assert.match(result.stderr, /\\u001b\[31m\\u\{2028\}x\\u\{202e\}y"\): Could not read/);
+        assert.doesNotMatch(result.stderr, /::|##\[|[\r\u001b\u2028\u202e]/);
+        assert.equal(result.stderr.trimEnd().split("\n").length, 2);
+    }
+});
+
+test("exits 2 when stdout closes even if a step meets a threshold", {timeout: 10000}, async t => {
+    const {paths} = setup(t, report([step(1, "one", 1)]), report([step(1, "one", 2)]));
+    for (const args of [[], ["--min-increase-ms", "1"]]) {
+        const child = spawn(process.execPath, [cli, ...args, ...paths], {
+            stdio: ["ignore", "pipe", "pipe"], env: {...process.env, GITHUB_STEP_SUMMARY: ""}
+        });
+        const closed = once(child, "close");
+        child.stdout.destroy();
+        let stderr = "";
+        child.stderr.setEncoding("utf8").on("data", chunk => { stderr += chunk; });
+        const [code, signal] = await closed;
+        assert.equal(signal, null, stderr);
+        assert.equal(code, 2, stderr);
+        assert.match(stderr, /Could not write to stdout \(EPIPE\)/);
+    }
+});
+
 test("appends the same escaped Markdown to the step summary even on a regression", t => {
     const label = "# Header\n[click](https://example.org) | <b>bold</b> `code` www.example.org @actor &lt;";
     const bean = "bean|name";
     const baseline = report([step(1, "parent|name", 100, "", [step(2, label, 10, bean)])]);
     const candidate = report([step(1, "parent|name", 100, "", [step(2, label, 20, bean)])]);
     const {run, summary, paths} = setup(t, baseline, candidate);
-    writeFileSync(summary, "# Existing\n\n");
+    writeFileSync(summary, "# Existing");
     const result = run(["--min-increase-ms", "10"], {summaryPath: summary});
     assert.equal(result.status, 1, result.stderr);
-    assert.equal(readFileSync(summary, "utf8"), "# Existing\n\n" + result.stdout + "\n");
+    assert.equal(readFileSync(summary, "utf8"), "# Existing\n\n" + result.stdout);
     const row = result.stdout.trimEnd().split("\n").at(-1);
     assert.equal(row.split("|").length, 10);
     assert.match(row, /&#35; Header &#91;click&#93;\(https&#58;\/\/example\.org\)/);

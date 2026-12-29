@@ -1,4 +1,5 @@
 import {appendFileSync, readFileSync} from "node:fs";
+import {finished} from "node:stream/promises";
 import {parseArgs} from "node:util";
 import {parseFragment} from "parse5";
 import comparison from "../startup-report/src/main/resources/com/maciejwalkowiak/spring/boot/startup/report-comparison.cjs";
@@ -7,14 +8,18 @@ const {readReport, compareReports, stepLabel, parentPath} = comparison;
 const usage = "Usage: node tools/compare-startup-reports.mjs [--min-increase-ms N] " +
     "[--min-increase-percent N] [--] BASELINE.html CANDIDATE.html";
 
-function loadReport(path, role) {
+function reportLabel(role, path) {
+    return `${role} (${JSON.stringify(path)})`;
+}
+
+function loadReport(path, label) {
     let html;
     try {
         html = readFileSync(path, "utf8");
     } catch (error) {
-        throw new Error(`${role}: Could not read the report (${error.code ?? "file error"}).`);
+        throw new Error(`${label}: Could not read the report (${error.code ?? "file error"}).`);
     }
-    if (!html.trim()) throw new Error(`${role}: The file is empty.`);
+    if (!html.trim()) throw new Error(`${label}: The file is empty.`);
 
     const pending = [parseFragment(html)];
     let title;
@@ -41,7 +46,7 @@ function loadReport(path, role) {
     try {
         return readReport(title, data, modules);
     } catch (error) {
-        throw new Error(`${role}: ${error.message}`);
+        throw new Error(`${label}: ${error.message}`);
     }
 }
 
@@ -104,9 +109,17 @@ function summarize(rows, absolute, relative) {
     return {markdown: lines.join("\n") + "\n", regression: regressions.length > 0};
 }
 
+async function writeStdout(text) {
+    try {
+        await finished(process.stdout.end(text), {cleanup: true});
+    } catch (error) {
+        throw new Error(`Could not write to stdout (${error.code ?? "output error"}).`);
+    }
+}
+
 try {
     if (process.argv.length === 3 && process.argv[2] === "--help") {
-        console.log(usage);
+        await writeStdout(usage + "\n");
     } else {
         const {values, positionals} = parseArgs({
             options: {
@@ -119,13 +132,23 @@ try {
 
         const absolute = decimalThreshold(values["min-increase-ms"], "min-increase-ms");
         const relative = decimalThreshold(values["min-increase-percent"], "min-increase-percent");
-        const rows = compareReports(loadReport(positionals[0], "Baseline"), loadReport(positionals[1], "Candidate"));
+        const [baselinePath, candidatePath] = positionals;
+        const baselineLabel = reportLabel("Baseline", baselinePath);
+        const candidateLabel = reportLabel("Candidate", candidatePath);
+        const baseline = loadReport(baselinePath, baselineLabel);
+        const candidate = loadReport(candidatePath, candidateLabel);
+        const empty = [];
+        if (!baseline.size) empty.push(baselineLabel);
+        if (!candidate.size) empty.push(candidateLabel);
+        if (empty.length) throw new Error(`${empty.join(" and ")}: No startup events found.`);
+
+        const rows = compareReports(baseline, candidate);
         const {markdown, regression} = summarize(rows, absolute, relative);
 
-        process.stdout.write(markdown);
+        await writeStdout(markdown);
         if (process.env.GITHUB_STEP_SUMMARY) {
             try {
-                appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown + "\n", "utf8");
+                appendFileSync(process.env.GITHUB_STEP_SUMMARY, "\n\n" + markdown, "utf8");
             } catch (error) {
                 throw new Error(`Could not append to GITHUB_STEP_SUMMARY (${error.code ?? "file error"}).`);
             }
@@ -133,7 +156,9 @@ try {
         process.exitCode = regression ? 1 : 0;
     }
 } catch (error) {
-    console.error(error.message.replace(/[\p{Cc}\p{Cf}]/gu, " "));
+    // Escape line breaks, terminal controls, and workflow command prefixes in untrusted diagnostics.
+    console.error(error.message.replace(/:(?=:)|#(?=#\[)|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
+        char => `\\u{${char.codePointAt(0).toString(16)}}`));
     console.error(usage);
     process.exitCode = 2;
 }
