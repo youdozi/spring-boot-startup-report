@@ -117,7 +117,8 @@ and counted. Times include child steps and are shown per row.
 ### Compare saved reports from the command line
 
 From a checkout of this repository, use Node.js 22 and two saved startup report
-HTML files. The CLI accepts v0.2.1, v0.2.2 and current reports.
+HTML files. The CLI accepts v0.2.1, v0.2.2 and current reports. Each report
+must contain at least one startup event.
 
 ```sh
 npm ci --prefix tools
@@ -154,13 +155,14 @@ counted separately and also excluded from threshold checks.
 | --- | --- |
 | `0` | Comparison succeeded. No thresholds were configured or no step met the configured thresholds. |
 | `1` | At least one matched step met the configured thresholds. |
-| `2` | Invalid arguments, unreadable or invalid report, or an error writing the step summary. |
+| `2` | Invalid arguments, an unreadable or invalid report (including a report without events), or an error writing stdout or the step summary. |
 
 #### GitHub Actions example
 
 In your application's repository, save this as
-`.github/workflows/compare-startup-reports.yml`. Run it manually with paths
-to two existing HTML reports in the runner workspace. This example takes files
+`.github/workflows/compare-startup-reports.yml` and commit it to the application's
+default branch to enable manual runs. Run it with paths to two existing HTML
+reports in the runner workspace. This example takes files
 already present in the checkout. If an earlier job generated them, download
 that job's artifacts before the comparison step and use the resulting paths.
 The example runs in summary mode. Add your chosen threshold options before
@@ -194,6 +196,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: youdozi/spring-boot-startup-report
+          ref: 47bc5029bc9dbf5df617bffecc88c69c5b7a5e0c
           path: startup-report-tool
           persist-credentials: false
       - uses: actions/setup-node@v4
