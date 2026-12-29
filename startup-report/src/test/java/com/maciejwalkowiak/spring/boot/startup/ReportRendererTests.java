@@ -22,7 +22,10 @@ class ReportRendererTests {
     @Test
     void rendersReport() {
         String report = reportRenderer.render();
-        assertThat(report).contains("<script id=\"startup-report-events\" type=\"application/json\">[{");
+        assertThat(report)
+                .contains("<script id=\"startup-report-events\" type=\"application/json\">[{")
+                .contains("<script id=\"startup-report-comparison-logic\">\nconst startupReportComparison")
+                .doesNotContain("%comparisonScript%");
     }
 
     @Test

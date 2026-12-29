@@ -33,8 +33,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install the report CLI dependencies
+        run: npm ci --prefix tools
       - name: Test report comparison
-        run: node --test startup-report/src/test/js/report-comparison.test.cjs
+        run: node --test startup-report/src/test/js/*.test.cjs
 
   consumer:
     name: "Consumer (${{ matrix.source }}, Boot ${{ matrix.boot-version }}, JDK ${{ matrix.java }})"

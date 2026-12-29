@@ -1,6 +1,7 @@
 package com.maciejwalkowiak.spring.boot.startup;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -42,14 +43,21 @@ class ReportRenderer {
     }
 
     String render() {
-        Resource resource = resourceLoader.getResource("classpath:/com/maciejwalkowiak/spring/boot/startup/startup-analysis.html");
         try {
-            String template = StreamUtils.copyToString(resource.getInputStream(), StandardCharsets.UTF_8);
+            String template = readResource("startup-analysis.html");
+            String comparisonScript = readResource("report-comparison.cjs");
             // Keep tag and step text inside the JSON script element.
             String events = serialize(timelineFactory.getTimeline()).replace("<", "\\u003c");
-            return template.replace("%events%", events);
+            return template.replace("%comparisonScript%", comparisonScript).replace("%events%", events);
         } catch (IOException e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    private String readResource(String name) throws IOException {
+        Resource resource = resourceLoader.getResource("classpath:/com/maciejwalkowiak/spring/boot/startup/" + name);
+        try (InputStream input = resource.getInputStream()) {
+            return StreamUtils.copyToString(input, StandardCharsets.UTF_8);
         }
     }
 
