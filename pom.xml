@@ -10,7 +10,7 @@
     </parent>
     <groupId>io.github.youdozi</groupId>
     <artifactId>spring-boot-startup-report-parent</artifactId>
-    <version>0.2.2</version>
+    <version>0.2.3</version>
     <name>Spring Boot Startup Report Parent</name>
     <description>Spring Boot Startup Report Parent</description>
     <url>https://github.com/youdozi/spring-boot-startup-report</url>
