@@ -24,6 +24,12 @@ tasks.test {
     useJUnitPlatform()
     val mapper = if (boot3) "com.fasterxml.jackson.databind.ObjectMapper" else "tools.jackson.databind.ObjectMapper"
     systemProperty("expectedMapper", mapper)
+    doFirst {
+        val rendererJar = configurations.runtimeClasspath.get().single {
+            it.name == "spring-boot-startup-report-0.2.3.jar"
+        }
+        systemProperty("expectedRendererJar", rendererJar.absolutePath)
+    }
 }
 
 tasks.register("writeRuntimeClasspath") {

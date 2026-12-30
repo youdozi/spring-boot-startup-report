@@ -20,6 +20,7 @@ class TestReportProbeTest {
     @Test
     void usesExpectedJacksonMapper() throws Exception {
         Object renderer = context.getBean("reportRenderer");
+        ProbeApplication.verifyRendererSource(renderer.getClass());
         Field mapper = renderer.getClass().getDeclaredField("mapper");
         mapper.setAccessible(true);
         assertEquals(System.getProperty("expectedMapper"), mapper.get(renderer).getClass().getName());

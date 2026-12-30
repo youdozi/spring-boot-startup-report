@@ -83,10 +83,11 @@ def verify_html(report, description):
     print(f"{description}: {count} events, including isolatedStartupReportMarker")
 
 
-def verify_http(app, target, runtime):
+def verify_http(app, target, runtime, renderer_jar=None):
     logfile = target / "runtime.log"
     java = Path(os.environ["JAVA_HOME"]) / "bin/java" if "JAVA_HOME" in os.environ else "java"
-    command = [java, "-cp", os.pathsep.join(map(str, runtime)),
+    java_options = [f"-DexpectedRendererJar={renderer_jar}"] if renderer_jar else []
+    command = [java, *java_options, "-cp", os.pathsep.join(map(str, runtime)),
                "probe.ProbeApplication", "--server.address=127.0.0.1", "--server.port=0"]
     with logfile.open("wb") as stream, subprocess.Popen(command, cwd=app, stdout=stream,
                                                        stderr=subprocess.STDOUT) as process:
@@ -95,7 +96,8 @@ def verify_http(app, target, runtime):
             while time.monotonic() < deadline:
                 logs = logfile.read_text(encoding="utf-8")
                 match = re.search(r"Tomcat started on port:?\s+(\d+)", logs)
-                if match and "Started ProbeApplication in" in logs:
+                renderer_verified = not renderer_jar or f"ReportRenderer loaded from {renderer_jar}" in logs.splitlines()
+                if match and "Started ProbeApplication in" in logs and renderer_verified:
                     break
                 if process.poll() is not None:
                     raise RuntimeError(f"JVM exited with {process.returncode}")
@@ -103,6 +105,8 @@ def verify_http(app, target, runtime):
             else:
                 raise RuntimeError("JVM startup timed out")
 
+            if renderer_jar:
+                print(f"Standalone JVM: ReportRenderer loaded from {renderer_jar}", flush=True)
             url = f"http://127.0.0.1:{match[1]}/startup-report"
             with urlopen(url, timeout=5) as response:
                 assert response.status == 200 and response.headers.get_content_type() == "text/html", url
@@ -122,10 +126,10 @@ def verify_http(app, target, runtime):
                     process.wait()
 
 
-def verify_reports(app, target, runtime):
+def verify_reports(app, target, runtime, renderer_jar=None):
     report = target / "startup-reports/startup-report-probe.TestReportProbeTest.html"
     verify_html(report.read_text(encoding="utf-8"), "SpringBootTest report")
-    verify_http(app, target, runtime)
+    verify_http(app, target, runtime, renderer_jar)
 
 
 def main():
