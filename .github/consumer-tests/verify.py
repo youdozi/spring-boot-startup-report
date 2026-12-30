@@ -83,11 +83,10 @@ def verify_html(report, description):
     print(f"{description}: {count} events, including isolatedStartupReportMarker")
 
 
-def verify_http(app, runtime):
-    target = app / "target"
+def verify_http(app, target, runtime):
     logfile = target / "runtime.log"
     java = Path(os.environ["JAVA_HOME"]) / "bin/java" if "JAVA_HOME" in os.environ else "java"
-    command = [java, "-cp", os.pathsep.join([str(target / "classes"), *map(str, runtime)]),
+    command = [java, "-cp", os.pathsep.join(map(str, runtime)),
                "probe.ProbeApplication", "--server.address=127.0.0.1", "--server.port=0"]
     with logfile.open("wb") as stream, subprocess.Popen(command, cwd=app, stdout=stream,
                                                        stderr=subprocess.STDOUT) as process:
@@ -121,6 +120,12 @@ def verify_http(app, runtime):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+
+
+def verify_reports(app, target, runtime):
+    report = target / "startup-reports/startup-report-probe.TestReportProbeTest.html"
+    verify_html(report.read_text(encoding="utf-8"), "SpringBootTest report")
+    verify_http(app, target, runtime)
 
 
 def main():
@@ -171,9 +176,7 @@ def main():
         assert all(path.parent.parent.name != "spring-boot-jackson2" for path in runtime), runtime
         print(f"Runtime Databind: {', '.join(jackson2 + jackson3)}")
 
-        report = target / "startup-reports/startup-report-probe.TestReportProbeTest.html"
-        verify_html(report.read_text(encoding="utf-8"), "SpringBootTest report")
-        verify_http(app, runtime)
+        verify_reports(app, target, [target / "classes", *runtime])
 
 
 if __name__ == "__main__":

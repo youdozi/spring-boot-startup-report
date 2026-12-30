@@ -67,6 +67,8 @@ Gradle 8.14.5 resolved the dependency above from Maven Central with a separate
 empty Gradle cache for each project. Spring Boot 3.5.16 on JDK 17 and Spring Boot
 4.0.11 on JDK 21 both returned HTTP 200 with `text/html` at `/startup-report` and
 generated an HTML report from `@SpringBootTest`.
+The Build workflow repeats these two Gradle checks on pull requests to `main` and
+pushes to `main`.
 
 ### Install manually from GitHub Releases
 
