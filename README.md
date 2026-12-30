@@ -63,6 +63,11 @@ Add the dependency from [Maven Central](https://repo.maven.apache.org/maven2/io/
 implementation("io.github.youdozi:spring-boot-startup-report:0.2.3")
 ```
 
+Gradle 8.14.5 resolved the dependency above from Maven Central with a separate
+empty Gradle cache for each project. Spring Boot 3.5.16 on JDK 17 and Spring Boot
+4.0.11 on JDK 21 both returned HTTP 200 with `text/html` at `/startup-report` and
+generated an HTML report from `@SpringBootTest`.
+
 ### Install manually from GitHub Releases
 
 Download these three files from the [v0.2.3 GitHub release](https://github.com/youdozi/spring-boot-startup-report/releases/tag/v0.2.3) into the same directory:
